@@ -1,4 +1,4 @@
-module github.com/brewgator/bitcoin-price
+module github.com/brewgator/btc-cli-tool
 
 go 1.25.0
 

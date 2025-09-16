@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brewgator/bitcoin-price/internal/config"
-	"github.com/brewgator/bitcoin-price/pkg/coingecko"
+	"github.com/brewgator/btc-cli-tool/internal/config"
+	"github.com/brewgator/btc-cli-tool/pkg/providers"
 )
 
 func main() {
@@ -21,12 +21,12 @@ func main() {
 
 	cfg := config.Load()
 
-	client := coingecko.NewClient(cfg.APIKey)
+	provider := providers.NewCoinGecko(cfg.CoinGeckoAPIKey)
 
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 
-	price, err := client.GetBitcoinPriceWithContext(ctx, *curr)
+	price, err := provider.GetPrice(ctx, "bitcoin", *curr)
 	if err != nil {
 		handleError(err, *verbose)
 		os.Exit(1)
@@ -37,8 +37,8 @@ func main() {
 
 // handleError provides user-friendly error messages
 func handleError(err error, verbose bool) {
-	var apiErr *coingecko.APIError
-	
+	var apiErr *providers.CoinGeckoAPIError
+
 	switch {
 	case errors.As(err, &apiErr):
 		switch apiErr.StatusCode {
@@ -58,7 +58,7 @@ func handleError(err error, verbose bool) {
 	default:
 		fmt.Fprintf(os.Stderr, "❌ Failed to fetch Bitcoin price: %s\n", err.Error())
 	}
-	
+
 	if verbose {
 		fmt.Fprintf(os.Stderr, "Debug: %+v\n", err)
 	}
@@ -67,11 +67,11 @@ func handleError(err error, verbose bool) {
 // formatAndPrintPrice formats and displays the price with proper formatting
 func formatAndPrintPrice(coin, currency string, price float64) {
 	currencyUpper := strings.ToUpper(currency)
-	
+
 	// Different formatting based on currency
 	var symbol string
 	var formatted string
-	
+
 	switch currency {
 	case "usd":
 		symbol = "$"
@@ -98,13 +98,13 @@ func formatAndPrintPrice(coin, currency string, price float64) {
 			formatted = fmt.Sprintf("%.2f", price)
 		}
 	}
-	
+
 	if symbol != "" {
 		fmt.Printf("🪙 %s: %s%s %s\n", coin, symbol, addCommas(formatted), currencyUpper)
 	} else {
 		fmt.Printf("🪙 %s: %s %s\n", coin, addCommas(formatted), currencyUpper)
 	}
-	
+
 	// Add timestamp
 	fmt.Printf("📅 Updated: %s\n", time.Now().Format("2006-01-02 15:04:05 MST"))
 }
@@ -114,13 +114,13 @@ func addCommas(s string) string {
 	// Simple implementation for decimal numbers
 	parts := strings.Split(s, ".")
 	intPart := parts[0]
-	
+
 	// Add commas to integer part
 	n := len(intPart)
 	if n <= 3 {
 		return s
 	}
-	
+
 	var result strings.Builder
 	for i, digit := range intPart {
 		if i > 0 && (n-i)%3 == 0 {
@@ -128,11 +128,11 @@ func addCommas(s string) string {
 		}
 		result.WriteRune(digit)
 	}
-	
+
 	if len(parts) > 1 {
 		result.WriteString(".")
 		result.WriteString(parts[1])
 	}
-	
+
 	return result.String()
 }
